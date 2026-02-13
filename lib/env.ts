@@ -29,6 +29,9 @@ const envSchema = z.object({
     // Application Configuration
     NEXT_PUBLIC_APP_URL: z.string().url('NEXT_PUBLIC_APP_URL must be a valid URL'),
     STORAGE_QUOTA_GB: z.string().default('500').transform(Number),
+
+    // Cron Security
+    CRON_SECRET: z.string().min(1, 'CRON_SECRET is required'),
 });
 
 /**
@@ -50,6 +53,7 @@ export const env = envSchema.parse({
     JWT_SECRET: process.env.JWT_SECRET,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     STORAGE_QUOTA_GB: process.env.STORAGE_QUOTA_GB,
+    CRON_SECRET: process.env.CRON_SECRET,
 });
 
 export type Env = z.infer<typeof envSchema>;

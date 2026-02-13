@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from './env';
 
@@ -95,9 +95,45 @@ export async function getObjectMetadata(key: string) {
  * Generate a unique R2 key for a file
  * Format: workspaces/{workspaceId}/files/{uuid}-{filename}
  */
-export function generateR2Key(workspaceId: string, filename: string): string {
+export function generateR2Key(workspaceId: string | null, filename: string, userId: string): string {
     const uuid = crypto.randomUUID();
     // Sanitize filename to prevent path traversal
     const sanitizedFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+    if (!workspaceId) {
+        return `users/${userId}/files/${uuid}-${sanitizedFilename}`;
+    }
+
     return `workspaces/${workspaceId}/files/${uuid}-${sanitizedFilename}`;
+}
+
+/**
+ * List all keys in the R2 bucket
+ * WARNING: This can be expensive for very large buckets. Use with caution.
+ */
+export async function listKeys(prefix?: string): Promise<string[]> {
+    const keys: string[] = [];
+    let continuationToken: string | undefined;
+
+    do {
+        const command = new ListObjectsV2Command({
+            Bucket: env.R2_BUCKET_NAME,
+            Prefix: prefix,
+            ContinuationToken: continuationToken,
+        });
+
+        const response = await r2Client.send(command);
+
+        if (response.Contents) {
+            response.Contents.forEach((item) => {
+                if (item.Key) {
+                    keys.push(item.Key);
+                }
+            });
+        }
+
+        continuationToken = response.NextContinuationToken;
+    } while (continuationToken);
+
+    return keys;
 }

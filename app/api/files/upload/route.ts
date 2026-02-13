@@ -14,15 +14,22 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
         const { workspaceId, filename, fileSize, mimeType, path = '/' } = body;
 
-        if (!workspaceId || !filename || !fileSize || !mimeType) {
+        // WorkspaceId is now optional for personal files
+        if (!filename || !fileSize || !mimeType) {
             return NextResponse.json(
-                { error: 'Missing required fields: workspaceId, filename, fileSize, mimeType' },
+                { error: 'Missing required fields: filename, fileSize, mimeType' },
                 { status: 400 }
             );
         }
 
-        // 3. Check workspace permissions (requires EDITOR or ADMIN)
-        await requireWorkspaceRole(session.userId, workspaceId, Permission.UPLOAD_FILES);
+        // 3. Check permissions
+        if (workspaceId) {
+            // Workspace file: Requires EDITOR or ADMIN role
+            await requireWorkspaceRole(session.userId, workspaceId, Permission.UPLOAD_FILES);
+        } else {
+            // Personal file: User always has permission to upload to their own space
+            // You could enforce a global "can upload" permission here if needed
+        }
 
         // 4. Check storage quota (500GB soft limit per user)
         const currentUsage = await getUserStorageUsage(session.userId);
@@ -42,8 +49,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // 5. Generate unique R2 key
-        const r2Key = generateR2Key(workspaceId, filename);
+        // 5. Generate unique R2 key (handles personal vs workspace paths)
+        const r2Key = generateR2Key(workspaceId || null, filename, session.userId);
 
         // 6. Generate presigned upload URL
         const uploadUrl = await generateUploadPresignedUrl(r2Key, mimeType);
@@ -51,7 +58,7 @@ export async function POST(request: NextRequest) {
         // 7. Create file metadata record in database
         const fileMetadata = await prisma.fileMetadata.create({
             data: {
-                workspaceId,
+                workspaceId: workspaceId || null,
                 name: filename,
                 path,
                 size: fileSizeBigInt,

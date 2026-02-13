@@ -3,18 +3,20 @@
 import { useState, useRef } from 'react';
 
 interface UploadModalProps {
-    workspaceId: string;
+    workspaceId?: string;
     onClose: () => void;
     onUploadComplete: () => void;
 }
 
 export default function UploadModal({ workspaceId, onClose, onUploadComplete }: UploadModalProps) {
+    // ... (state hooks) ...
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [uploading, setUploading] = useState(false);
     const [progress, setProgress] = useState(0);
     const [error, setError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
+    // ... (handlers) ...
     const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (file) {
@@ -36,6 +38,7 @@ export default function UploadModal({ workspaceId, onClose, onUploadComplete }: 
         event.preventDefault();
     };
 
+
     const handleUpload = async () => {
         if (!selectedFile) return;
 
@@ -49,7 +52,7 @@ export default function UploadModal({ workspaceId, onClose, onUploadComplete }: 
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    workspaceId,
+                    workspaceId, // Optional now
                     filename: selectedFile.name,
                     fileSize: selectedFile.size,
                     mimeType: selectedFile.type || 'application/octet-stream',

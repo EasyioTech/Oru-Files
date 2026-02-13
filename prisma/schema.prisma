@@ -65,7 +65,7 @@ model UserWorkspaceRole {
 
 model FileMetadata {
   id          String   @id @default(uuid())
-  workspaceId String
+  workspaceId String?
   name        String
   path        String   // Virtual path within workspace (e.g., /folder1/file.pdf)
   size        BigInt   // File size in bytes
@@ -76,11 +76,49 @@ model FileMetadata {
   updatedAt   DateTime @updatedAt
 
   // Relations
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   uploader  User      @relation(fields: [uploadedBy], references: [id])
+  shares    FileShare[]
+  shareLinks FileShareLink[]
 
   @@index([workspaceId])
   @@index([uploadedBy])
   @@index([path])
   @@map("file_metadata")
+}
+
+enum SharePermission {
+  VIEW
+  EDIT
+}
+
+model FileShare {
+  id              String   @id @default(uuid())
+  fileId          String
+  sharedWithUserId String
+  permission      SharePermission
+  createdAt       DateTime @default(now())
+
+  // Relations
+  file       FileMetadata @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  sharedWith User         @relation(fields: [sharedWithUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, sharedWithUserId])
+  @@index([sharedWithUserId])
+  @@map("file_shares")
+}
+
+model FileShareLink {
+  id        String    @id @default(uuid())
+  fileId    String
+  token     String    @unique
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  // Relations
+  file FileMetadata @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
+  @@index([token])
+  @@map("file_share_links")
 }

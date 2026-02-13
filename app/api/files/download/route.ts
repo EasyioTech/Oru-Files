@@ -26,8 +26,30 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'File not found' }, { status: 404 });
         }
 
-        // 4. Check workspace permissions (requires at least VIEWER)
-        await requireWorkspaceRole(session.userId, file.workspaceId, Permission.VIEW_FILES);
+        // 4. Check permissions
+        if (file.workspaceId) {
+            // Workspace File
+            await requireWorkspaceRole(session.userId, file.workspaceId, Permission.VIEW_FILES);
+        } else {
+            // Personal File
+            const isOwner = file.uploadedBy === session.userId;
+
+            // If not owner, check for share record
+            if (!isOwner) {
+                const share = await prisma.fileShare.findUnique({
+                    where: {
+                        fileId_sharedWithUserId: {
+                            fileId: file.id,
+                            sharedWithUserId: session.userId,
+                        },
+                    },
+                });
+
+                if (!share) {
+                    return NextResponse.json({ error: 'You do not have permission to view this file' }, { status: 403 });
+                }
+            }
+        }
 
         // 5. Generate presigned download URL
         const downloadUrl = await generateDownloadPresignedUrl(file.r2Key);

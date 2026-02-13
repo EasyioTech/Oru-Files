@@ -26,8 +26,16 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: 'File not found' }, { status: 404 });
         }
 
-        // 4. Check workspace permissions (requires EDITOR or ADMIN)
-        await requireWorkspaceRole(session.userId, file.workspaceId, Permission.DELETE_FILES);
+        // 4. Check permissions
+        if (file.workspaceId) {
+            // Workspace File
+            await requireWorkspaceRole(session.userId, file.workspaceId, Permission.DELETE_FILES);
+        } else {
+            // Personal File: Only owner can delete
+            if (file.uploadedBy !== session.userId) {
+                return NextResponse.json({ error: 'Only the owner can delete this file' }, { status: 403 });
+            }
+        }
 
         // 5. Delete file from R2
         await deleteFile(file.r2Key);
