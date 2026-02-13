@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log
+.next
+.env*.local
+.git
+.gitignore
+README.md
+DOCKER_SETUP.md
+docker-compose.yml
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+dev.db
+dev.db-journal

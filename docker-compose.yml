@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  # Next.js Application
+  app:
+    container_name: oru-files-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      # Database Connection
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/oru_files?schema=public
+
+      # App Config
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+      # Pass through other env vars (keep sensitive keys in .env)
+      JWT_SECRET: ${JWT_SECRET}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL}
+      STORAGE_QUOTA_GB: ${STORAGE_QUOTA_GB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - oru-files-network
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: oru-files-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: oru_files
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oru-files-network
+
+  # pgAdmin (Optional - Web UI for PostgreSQL management)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: oru-files-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@orufiles.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - oru-files-network
+
+volumes:
+  postgres_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+
+networks:
+  oru-files-network:
+    driver: bridge
